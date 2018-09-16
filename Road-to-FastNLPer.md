@@ -1,9 +1,11 @@
+### Data Flow
 ```
             loader                    preprocessor         Batch
 raw dataset ------> 2-D list of strings ------->  DataSet -------> data_iterator ------> batch_x 
                                                                                          batch_y
 
 ```
+#### step one
 ```python
 data_loader = POSDatasetLoader("./data/pos_tag_data.txt")
 train_data = pos_loader.load_lines()
@@ -14,6 +16,7 @@ train_data = pos_loader.load_lines()
 ]
 """
 ```
+#### step two
 ```python
 p = SeqLabelPreprocess()
 data_train, data_dev = p.run(train_data, pickle_path=pickle_path, train_dev_split=0.5)
@@ -28,6 +31,7 @@ DataSet
     ...
 ]
 ```
+#### step three & four
 ```python
 data_iterator = Batch(data_train, batch_size=16, sampler=RandomSampler(), use_cuda=False)
 for batch_x, batch_y in data_iterator:
