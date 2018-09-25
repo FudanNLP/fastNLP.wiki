@@ -1,52 +1,10 @@
-* [[Data Flow|https://github.com/fastnlp/fastNLP/wiki/FastNLP-Tutorial#data-flow]] 
 * [[User Alpha | https://github.com/fastnlp/fastNLP/wiki/FastNLP-Tutorial#user-alpha-call-a-model]]
 * [[User Beta | https://github.com/fastnlp/fastNLP/wiki/FastNLP-Tutorial#user-beta-train-a-defined-model]]
-* [[User Gamma | https://github.com/fastnlp/fastNLP/wiki/FastNLP-Tutorial#user-gamma-train-a-new-model]]
+* [[User Gamma | https://github.com/fastnlp/fastNLP/wiki/FastNLP-Tutorial#user-gamma-train-a-model-from-scratch]]
+* [[Data Flow|https://github.com/fastnlp/fastNLP/wiki/FastNLP-Tutorial#data-flow]] 
 * [[Implementation Details | https://github.com/fastnlp/fastNLP/wiki/FastNLP-Tutorial#implementation-details]]
 
-### Data Flow
-```
-            loader                    preprocessor         Batch
-raw dataset ------> 2-D list of strings ------->  DataSet -------> data_iterator ------> batch_x 
-                                                                                         batch_y
-
-```
-#### step one
-```python
-data_loader = POSDatasetLoader("./data/pos_tag_data.txt")
-train_data = pos_loader.load_lines()
-"""
-[
-    [["This", "is", "fast", "NLP"], ["label_1", "label_3", "label_2", "label_1"]],
-    ...
-]
-"""
-```
-#### step two
-```python
-p = SeqLabelPreprocess()
-data_train, data_dev = p.run(train_data, pickle_path=pickle_path, train_dev_split=0.5)
-# type(data_train) == DataSet
-# type(data_dev) == DataSet
-```
-```
-DataSet 
-[
-    Instance(Field_1, Field_2, Field_3, ...),
-    Instance(Field_1, Field_2, Field_3, ...),
-    ...
-]
-```
-#### step three & four
-```python
-data_iterator = Batch(data_train, batch_size=16, sampler=RandomSampler(), use_cuda=False)
-for batch_x, batch_y in data_iterator:
-    x = batch_x["word_seq"]
-    y = network(x)
-    get_loss(y, batch_y["label_seq"])
-```
-
-### User Alpha: call a model
+## User Alpha: call a model
 ```python
 from fastNLP.fastnlp import FastNLP
 
@@ -64,7 +22,7 @@ results = nlp.run(text)
 # [[('这', 'S'), ('是', 'S'), ('最', 'S'), ('好', 'S'), ('的', 'S'), ('基', 'B'), ('于', 'E'), ('深', 'B'), ('度', 'E'), ('学', 'B'), ('习', 'E'), ('的', 'S'), ('中', 'B'), ('文', 'E'), ('分', 'B'), ('词', 'E'), ('系', 'B'), ('统', 'E'), ('。', 'S')], [('大', 'B'), ('王', 'E'), ('叫', 'S'), ('我', 'S'), ('来', 'S'), ('巡', 'B'), ('山', 'E'), ('。', 'S')], [('我', 'B'), ('党', 'E'), ('多', 'S'), ('年', 'S'), ('来', 'S'), ('致', 'B'), ('力', 'E'), ('于', 'S'), ('改', 'B'), ('善', 'E'), ('人', 'B'), ('民', 'E'), ('生', 'B'), ('活', 'E'), ('水', 'B'), ('平', 'E'), ('。', 'S')]]
 ```
 
-### User Beta: train a defined model
+## User Beta: train a defined model
 ```python
 def train():
     # Load configuration with a ConfigLoader
@@ -107,7 +65,7 @@ def train():
     saver.save_pytorch(model)
 ```
 
-### User Gamma: train a model from scratch
+## User Gamma: train a model from scratch
 ### One: prepare dataset loader
 Before you start a new task, you first have corresponding datasets in hand. Implement a dataset loader which is a sub-class of DatasetLoader in `dataset_loader.py`. 
 Your dataset loader is reponsible for transforming raw data into three-level Python lists. For example,
@@ -190,6 +148,49 @@ trainer = Trainer(trainer_args)
 model = SeqLabeling(model_args)
 trainer.train(model, data_train, data_dev)
 ```
+
+## Data Flow
+```
+            loader                    preprocessor         Batch
+raw dataset ------> 2-D list of strings ------->  DataSet -------> data_iterator ------> batch_x 
+                                                                                         batch_y
+
+```
+#### step one
+```python
+data_loader = POSDatasetLoader("./data/pos_tag_data.txt")
+train_data = pos_loader.load_lines()
+"""
+[
+    [["This", "is", "fast", "NLP"], ["label_1", "label_3", "label_2", "label_1"]],
+    ...
+]
+"""
+```
+#### step two
+```python
+p = SeqLabelPreprocess()
+data_train, data_dev = p.run(train_data, pickle_path=pickle_path, train_dev_split=0.5)
+# type(data_train) == DataSet
+# type(data_dev) == DataSet
+```
+```
+DataSet 
+[
+    Instance(Field_1, Field_2, Field_3, ...),
+    Instance(Field_1, Field_2, Field_3, ...),
+    ...
+]
+```
+#### step three & four
+```python
+data_iterator = Batch(data_train, batch_size=16, sampler=RandomSampler(), use_cuda=False)
+for batch_x, batch_y in data_iterator:
+    x = batch_x["word_seq"]
+    y = network(x)
+    get_loss(y, batch_y["label_seq"])
+```
+
 
 ## Implementation Details
 ### Field, Instance & DataSet
