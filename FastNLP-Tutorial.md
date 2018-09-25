@@ -66,29 +66,30 @@ results = nlp.run(text)
 
 ### User Beta: train a defined model
 ```python
-def train_and_test():
-    # Load config section from config file
+def train():
+    # Load configuration with a ConfigLoader
     trainer_args = ConfigSection()
     model_args = ConfigSection()
-    ConfigLoader().load_config("./data/config", {
+    ConfigLoader("_").load_config(config_dir, {
         "test_seq_label_trainer": trainer_args, "test_seq_label_model": model_args})
 
-    # Load data with data loader
-    data_loader = POSDatasetLoader("./data/pos_tag_data.txt")
+    # Load data with a DataLoader
+    pos_loader = POSDatasetLoader(data_path)
     train_data = pos_loader.load_lines()
 
-    # Preprocessor: 2-D list of strings ----> DataSet
-    preprocess = SeqLabelPreprocess()
-    data_train, data_dev = preprocess .run(train_data, pickle_path=pickle_path, train_dev_split=0.5)
-    model_args["vocab_size"] = preprocess.vocab_size
-    model_args["num_classes"] = preprocess.num_classes
-
-    # Define trainer
+    # Pre-processing: generate DataSet objects
+    p = Preprocess()
+    data_train, data_dev = p.run(train_data, pickle_path=pickle_path, train_dev_split=0.5)
+    model_args["vocab_size"] = p.vocab_size
+    model_args["num_classes"] = p.num_classes
+    
+    # Define a trainer
     trainer = Trainer(
+        task="seq_label",
         epochs=trainer_args["epochs"],
         batch_size=trainer_args["batch_size"],
-        validate=trainer_args["validate"],
-        use_cuda=trainer_args["use_cuda"],
+        validate=False,
+        use_cuda=False,
         pickle_path=pickle_path,
         save_best_dev=trainer_args["save_best_dev"],
         model_name=model_name,
@@ -100,43 +101,95 @@ def train_and_test():
 
     # Start training
     trainer.train(model, data_train, data_dev)
-    print("Training finished!")
 
-    # Define Saver and save a model
+    # Save model with a ModelSaver
     saver = ModelSaver(os.path.join(pickle_path, model_name))
     saver.save_pytorch(model)
-    print("Model saved!")
-
-    del model, trainer, pos_loader
-
-    # Define the same model
-    model = SeqLabeling(model_args)
-
-    # Load trained weights into the model
-    ModelLoader.load_pytorch(model, os.path.join(pickle_path, model_name))
-    print("model loaded!")
-
-    # Load test configuration
-    tester_args = ConfigSection()
-    ConfigLoader("config.cfg").load_config(config_dir, {"test_seq_label_tester": tester_args})
-
-    # Define a tester
-    tester = Tester(save_output=False,
-                            save_loss=False,
-                            save_best_dev=False,
-                            batch_size=4,
-                            use_cuda=False,
-                            pickle_path=pickle_path,
-                            model_name="seq_label_in_test.pkl",
-                            print_every_step=1
-                            )
-    # Start testing
-    tester.test(model, data_dev)
-
-    print(tester.show_metrics())
 ```
 
-### User Gamma: train a new model
+### User Gamma: train a model from scratch
+### One: prepare dataset loader
+Before you start a new task, you first have corresponding datasets in hand. Implement a dataset loader which is a sub-class of DatasetLoader in `dataset_loader.py`. 
+Your dataset loader is reponsible for transforming raw data into three-level Python lists. For example,
+```python
+[
+    [[token_1, token_2, token_3, ...], [label_1, label_2, label_3, ...]],
+    ...
+]
+```
+The first dimension of your Python lists must be the number of examples. As for the rest dimension, you are free to design them, because you are responsible to parse them in the next section.
+
+### Two: prepare a pre-processing method
+Preprocessor transforms three-level lists mentioned above into DataSet object(s), by constructing Feilds in the `convert_to_dataset` method. Currently, different structures of the three-level lists lead to different field constructions. You are totally free to implement your construction method there.
+
+```python
+for example in data:
+    words, label = example[0], example[1]
+    instance = Instance()
+
+    if isinstance(words, list):
+        x = TextField(words, is_target=False)
+        instance.add_field("word_seq", x)
+        use_word_seq = True
+    else:
+        raise NotImplementedError("words is a {}".format(type(words)))
+
+    if isinstance(label, list):
+        y = TextField(label, is_target=True)
+        instance.add_field("label_seq", y)
+        use_label_seq = True
+    elif isinstance(label, str):
+        y = LabelField(label, is_target=True)
+        instance.add_field("label", y)
+        use_label_str = True
+    else:
+        raise NotImplementedError("label is a {}".format(type(label)))
+    data_set.append(instance)
+```
+
+### Three: define your config file
+FastNLP uses a config file to store 1) model hyper-parameters; 2) trainer settings.
+The config file is a text file. It contains any number of config sections. A section contains any number of configuarations. A configuration is a key-value pair linked by `=`.
+For example,
+```
+# test.cfg
+[model]
+vocab_size = 100
+num_hidden_layers = 2
+use_drop_out = false
+pickle_path = "./save/"
+
+[train]
+learning_rate = 0.0001
+pickle_path = "./save/"
+validate = true
+save_dev_output = false
+```
+Load config sections with ConfigLoader.
+```python
+trainer_args = ConfigSection()
+model_args = ConfigSection()
+ConfigLoader().load_config("./test.cfg", {"train": trainer_args, "model": model_args})
+```
+
+### Four: modify trainer
+Currently, trainer support only a few tasks. You can add more in `data_forward`. The same as tester.
+```python
+def data_forward(self, network, x):
+    if self._task == "seq_label":
+        y = network(x["word_seq"], x["word_seq_origin_len"])
+    elif self._task == "text_classify":
+        y = network(x["word_seq"])
+    else:
+        raise NotImplementedError("Unknown task type {}.".format(self._task))
+```
+
+### Five: call trainer to train
+```python
+trainer = Trainer(trainer_args)
+model = SeqLabeling(model_args)
+trainer.train(model, data_train, data_dev)
+```
 
 ## Implementation Details
 ### Field, Instance & DataSet
