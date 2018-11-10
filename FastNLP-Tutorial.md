@@ -1,8 +1,19 @@
+This page is out of date!!!
+
 * [[User Alpha | https://github.com/fastnlp/fastNLP/wiki/FastNLP-Tutorial#user-alpha-call-a-model]]
 * [[User Beta | https://github.com/fastnlp/fastNLP/wiki/FastNLP-Tutorial#user-beta-train-a-defined-model]]
 * [[User Gamma | https://github.com/fastnlp/fastNLP/wiki/FastNLP-Tutorial#user-gamma-train-a-model-from-scratch]]
 * [[Data Flow|https://github.com/fastnlp/fastNLP/wiki/FastNLP-Tutorial#data-flow]] 
 * [[Implementation Details | https://github.com/fastnlp/fastNLP/wiki/FastNLP-Tutorial#implementation-details]]
+
+### tensorboard
+FastNLP trainer will log the following values during training:
+- loss
+- mean and standard deviation of every tensor parameter of the model
+- sum of the gradient of every tensor parameter of the model
+
+How to run tensorboard in a remote machine and see results locally, 
+see [this answer](https://stackoverflow.com/a/40413202)
 
 ## User Alpha: call a model
 ```python
